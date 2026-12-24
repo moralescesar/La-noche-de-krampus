@@ -516,30 +516,116 @@ const sceneAudio = {
   final_secreto: "audios/pacto.mp3"
 };
 
-let currentAudio = null;
-let currentAudioKey = null;
+const audioBank = {};
+const fadeTimers = new WeakMap();
+let activeAudioKey = null;
 let soundEnabled = true;
 
-function playSceneAudio(key) {
-  currentAudioKey = key;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-  }
+// Prepara los 8 objetos de audio en bucle continuo
+Object.entries(sceneAudio).forEach(([key, src]) => {
+  const track = new Audio(src);
+  track.loop = true;
+  track.preload = "auto";
+  track.volume = 1.0; // El volumen final lo controlan el celular o la PC
+  track.muted = !soundEnabled;
+  audioBank[key] = track;
+});
 
-  const src = sceneAudio[key];
-  if (!src) return;
-
-  currentAudio = new Audio(src);
-  currentAudio.loop = true;
-  currentAudio.volume = 1.0; // 100% interno: el volumen real lo regula el celular o la PC
-  currentAudio.muted = !soundEnabled;
-
-  if (soundEnabled) {
-    currentAudio.play().catch(() => {});
+function cancelFade(track) {
+  if (!track) return;
+  const timer = fadeTimers.get(track);
+  if (timer) {
+    clearInterval(timer);
+    fadeTimers.delete(track);
   }
 }
 
+function fadeOutTrack(track, fadeMs = 280) {
+  if (!track) return;
+  cancelFade(track);
+
+  if (fadeMs <= 0 || track.paused) {
+    track.pause();
+    track.currentTime = 0;
+    track.volume = 1.0;
+    return;
+  }
+
+  const steps = 7;
+  const stepTime = fadeMs / steps;
+  const stepDelta = track.volume / steps;
+
+  const timer = setInterval(() => {
+    if (track.volume - stepDelta <= 0.05) {
+      cancelFade(track);
+      track.pause();
+      track.currentTime = 0;
+      track.volume = 1.0;
+    } else {
+      track.volume = Math.max(0, track.volume - stepDelta);
+    }
+  }, stepTime);
+
+  fadeTimers.set(track, timer);
+}
+
+function stopAllAudio(fadeMs = 280) {
+  const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
+  Object.entries(audioBank).forEach(([key, track]) => {
+    if (track === currentTrack && fadeMs > 0) {
+      fadeOutTrack(track, fadeMs);
+    } else {
+      cancelFade(track);
+      track.pause();
+      track.currentTime = 0;
+      track.volume = 1.0;
+    }
+  });
+}
+
+function playSceneAudio(key) {
+  const nextTrack = audioBank[key];
+  if (!nextTrack) return;
+
+  // Si ya está sonando esa misma escena, cancela cualquier fade en ella y sigue
+  if (activeAudioKey === key && !nextTrack.paused) {
+    cancelFade(nextTrack);
+    nextTrack.muted = !soundEnabled;
+    nextTrack.volume = 1.0;
+    return;
+  }
+
+  const prevKey = activeAudioKey;
+  const prevTrack = prevKey ? audioBank[prevKey] : null;
+  activeAudioKey = key;
+
+  // Cancela fades y detiene pistas que no sean la saliente ni la entrante
+  Object.entries(audioBank).forEach(([k, track]) => {
+    cancelFade(track);
+    if (k !== key && k !== prevKey && !track.paused) {
+      track.pause();
+      track.currentTime = 0;
+      track.volume = 1.0;
+    }
+  });
+
+  // Aplica fade out solo a la pista anterior
+  if (prevTrack && prevTrack !== nextTrack) {
+    fadeOutTrack(prevTrack, 280);
+  }
+
+  // Arranca la nueva pista limpia
+  cancelFade(nextTrack);
+  nextTrack.currentTime = 0;
+  nextTrack.volume = 1.0;
+  nextTrack.muted = !soundEnabled;
+
+  if (soundEnabled) {
+    nextTrack.play().catch(() => {});
+  }
+}
+
+// Botón On / Mute sincronizado con las 8 pistas
 const audioBtn = document.getElementById("audio-btn");
 if (audioBtn) {
   audioBtn.onclick = () => {
@@ -547,16 +633,34 @@ if (audioBtn) {
     audioBtn.textContent = soundEnabled ? "🔊 On" : "🔇 Mute";
     audioBtn.classList.toggle("muted", !soundEnabled);
 
-    if (currentAudio) {
-      currentAudio.muted = !soundEnabled;
-      if (soundEnabled && currentAudio.paused) {
-        currentAudio.play().catch(() => {});
+    Object.values(audioBank).forEach((track) => {
+      track.muted = !soundEnabled;
+    });
+
+    const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
+    if (soundEnabled && currentTrack) {
+      cancelFade(currentTrack);
+      currentTrack.volume = 1.0;
+      if (currentTrack.paused) {
+        currentTrack.play().catch(() => {});
       }
-    } else if (soundEnabled && currentAudioKey) {
-      playSceneAudio(currentAudioKey);
     }
   };
 }
+
+// Respaldo para desbloquear el audio en el primer toque del jugador (móvil/PC)
+document.addEventListener(
+  "pointerdown",
+  () => {
+    const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
+    if (soundEnabled && currentTrack && currentTrack.paused) {
+      cancelFade(currentTrack);
+      currentTrack.volume = 1.0;
+      currentTrack.play().catch(() => {});
+    }
+  },
+  { once: true }
+);
 function applyBackground(bgKey) {
       const bgEl = document.getElementById("scene-bg");
       const fallbackGradient = backgrounds[bgKey] || backgrounds.inicio;
@@ -668,10 +772,12 @@ function applyBackground(bgKey) {
     }
 
     function restartGame() {
-      stats = { fe: 0, temor: 0, pacto: 0 };
-      renderScene("inicio");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  stats = { fe: 0, temor: 0, pacto: 0 };
+  stopAllAudio(180);
+  activeAudioKey = null;
+  renderScene("inicio");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
     async function shareEnding(end) {
       const text = `❄️ En *La Noche de Krampus* saqué:
