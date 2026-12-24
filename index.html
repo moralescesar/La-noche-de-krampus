@@ -505,41 +505,116 @@
         text: "Krampus no esperaba que alguien lo mirara sin huir ni suplicar. En lugar de abrir su saco, sonrió bajo la luna y arrojó una pequeña campana plateada a tus pies.<br><br><em>«El mundo se está quedando sin magia porque ya nadie mira la oscuridad con respeto.»</em> Desde esa Navidad, tú y tus amigos volvieron a sus vidas normales… excepto cada 24 de diciembre, cuando el viento trae el sonido de las cadenas y salen a recordarles a otros que la fantasía nunca muere."
       }
     };
-const sceneAudio = {
-  inicio: "audios/viento.mp3",
-  escena1: "audios/golpes.mp3",
-  escena2_calle: "audios/cadenas.mp3",
-  escena2_sotano: "audios/sotano.mp3",
-  escena3_bosque: "audios/campana.mp3",
-  final_bueno: "audios/amanecer.mp3",
-  final_malo: "audios/terror.mp3",
-  final_secreto: "audios/pacto.mp3"
-};
-
-let currentAudio = null;
-let currentAudioKey = null;
+let audioCtx = null;
+let activeLoopTimer = null;
 let soundEnabled = true;
-
-function playSceneAudio(key) {
-  currentAudioKey = key;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
+let currentAudioKey = null;
+function ensureAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioCtx = new AudioContextClass();
   }
-
-  const src = sceneAudio[key];
-  if (!src) return;
-
-  currentAudio = new Audio(src);
-  currentAudio.loop = true;
-  currentAudio.volume = 1.0; // 100% interno: el volumen real lo regula el celular o la PC
-  currentAudio.muted = !soundEnabled;
-
-  if (soundEnabled) {
-    currentAudio.play().catch(() => {});
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+function stopSynthAudio() {
+  if (activeLoopTimer) {
+    clearInterval(activeLoopTimer);
+    activeLoopTimer = null;
   }
 }
+function playTone(freq, duration, type = "sine", gainPeak = 0.18, delay = 0) {
+  const ctx = ensureAudioContext();
+  if (!ctx || !soundEnabled) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.03);
+}
+function playNoiseBurst(duration, filterFreq = 700, gainPeak = 0.12) {
+  const ctx = ensureAudioContext();
+  if (!ctx || !soundEnabled) return;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = filterFreq;
+  filter.Q.value = 1.4;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(gainPeak, ctx.currentTime + 0.08);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
 
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  noise.start();
+  noise.stop(ctx.currentTime + duration + 0.02);
+}
+function playSceneAudio(key) {
+  currentAudioKey = key;
+  stopSynthAudio();
+  if (!soundEnabled) return;
+
+  const trigger = () => {
+    if (!soundEnabled) return;
+    switch (key) {
+      case "inicio":
+        playNoiseBurst(1.6, 420, 0.14);
+        break;
+      case "escena1":
+        playTone(95, 0.22, "triangle", 0.28, 0);
+        playTone(82, 0.25, "triangle", 0.24, 0.35);
+        break;
+      case "escena2_calle":
+        playTone(1320, 0.18, "sine", 0.08, 0);
+        playTone(1580, 0.18, "sine", 0.07, 0.16);
+        playNoiseBurst(0.6, 900, 0.09);
+        break;
+      case "escena2_sotano":
+        playTone(62, 1.4, "sawtooth", 0.10, 0);
+        break;
+      case "escena3_bosque":
+        playTone(880, 0.9, "sine", 0.11, 0);
+        playTone(1318.5, 0.7, "triangle", 0.05, 0.05);
+        break;
+      case "final_bueno":
+        playTone(523.25, 0.8, "sine", 0.10, 0);
+        playTone(659.25, 0.9, "sine", 0.09, 0.18);
+        playTone(783.99, 1.1, "sine", 0.09, 0.36);
+        break;
+      case "final_malo":
+        playTone(73.42, 0.9, "sawtooth", 0.12, 0);
+        playTone(77.78, 0.9, "sawtooth", 0.09, 0.08);
+        break;
+      case "final_secreto":
+        playTone(1046.5, 0.8, "sine", 0.09, 0);
+        playTone(1567.98, 1.0, "sine", 0.06, 0.25);
+        break;
+    }
+  };
+  trigger();
+  const intervalMs = key === "escena1" ? 2200 : 3400;
+  activeLoopTimer = setInterval(trigger, intervalMs);
+}
 const audioBtn = document.getElementById("audio-btn");
 if (audioBtn) {
   audioBtn.onclick = () => {
@@ -547,16 +622,13 @@ if (audioBtn) {
     audioBtn.textContent = soundEnabled ? "🔊 On" : "🔇 Mute";
     audioBtn.classList.toggle("muted", !soundEnabled);
 
-    if (currentAudio) {
-      currentAudio.muted = !soundEnabled;
-      if (soundEnabled && currentAudio.paused) {
-        currentAudio.play().catch(() => {});
-      }
-    } else if (soundEnabled && currentAudioKey) {
+    if (!soundEnabled) {
+      stopSynthAudio();
+    } else if (currentAudioKey) {
       playSceneAudio(currentAudioKey);
     }
   };
-}    
+}
 function applyBackground(bgKey) {
       const bgEl = document.getElementById("scene-bg");
       const fallbackGradient = backgrounds[bgKey] || backgrounds.inicio;
