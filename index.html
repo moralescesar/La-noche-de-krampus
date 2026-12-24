@@ -581,6 +581,7 @@ function applyBackground(bgKey) {
       if (!scene) return;
 
       applyBackground(scene.bg);
+      playSceneAudio(key);
       document.getElementById("scene-label").textContent = scene.label;
       document.getElementById("step-label").textContent = scene.step;
 
@@ -632,6 +633,7 @@ function applyBackground(bgKey) {
 
       const end = endings[endingKey];
       applyBackground(end.bg);
+      playSceneAudio("final_" + endingKey);
       document.getElementById("scene-label").textContent = end.label;
       document.getElementById("step-label").textContent = end.step;
 
