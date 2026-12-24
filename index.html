@@ -517,111 +517,61 @@ const sceneAudio = {
 };
 
 const audioBank = {};
-const fadeTimers = new WeakMap();
 let activeAudioKey = null;
 let soundEnabled = true;
 
-// Prepara los 8 objetos de audio en bucle continuo
+// Prepara los 8 objetos de audio en bucle continuo (ligero para iPhone/Safari)
 Object.entries(sceneAudio).forEach(([key, src]) => {
   const track = new Audio(src);
   track.loop = true;
-  track.preload = "auto";
+  track.preload = "metadata";
   track.volume = 1.0; // El volumen final lo controlan el celular o la PC
   track.muted = !soundEnabled;
   audioBank[key] = track;
 });
 
-function cancelFade(track) {
+function hardStopTrack(track) {
   if (!track) return;
-  const timer = fadeTimers.get(track);
-  if (timer) {
-    clearInterval(timer);
-    fadeTimers.delete(track);
-  }
-}
-
-function fadeOutTrack(track, fadeMs = 280) {
-  if (!track) return;
-  cancelFade(track);
-
-  if (fadeMs <= 0 || track.paused) {
+  try {
     track.pause();
     track.currentTime = 0;
     track.volume = 1.0;
-    return;
-  }
-
-  const steps = 7;
-  const stepTime = fadeMs / steps;
-  const stepDelta = track.volume / steps;
-
-  const timer = setInterval(() => {
-    if (track.volume - stepDelta <= 0.05) {
-      cancelFade(track);
-      track.pause();
-      track.currentTime = 0;
-      track.volume = 1.0;
-    } else {
-      track.volume = Math.max(0, track.volume - stepDelta);
-    }
-  }, stepTime);
-
-  fadeTimers.set(track, timer);
+  } catch (_) {}
 }
 
-function stopAllAudio(fadeMs = 280) {
-  const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
-  Object.entries(audioBank).forEach(([key, track]) => {
-    if (track === currentTrack && fadeMs > 0) {
-      fadeOutTrack(track, fadeMs);
-    } else {
-      cancelFade(track);
-      track.pause();
-      track.currentTime = 0;
-      track.volume = 1.0;
-    }
-  });
+function stopAllAudio() {
+  Object.values(audioBank).forEach((track) => hardStopTrack(track));
+  activeAudioKey = null;
 }
 
 function playSceneAudio(key) {
   const nextTrack = audioBank[key];
   if (!nextTrack) return;
 
-  // Si ya está sonando esa misma escena, cancela cualquier fade en ella y sigue
+  // Corta cualquier otra pista al instante para evitar arrastres en iOS
+  Object.entries(audioBank).forEach(([k, track]) => {
+    if (k !== key) {
+      hardStopTrack(track);
+    }
+  });
+
+  // Si ya es la misma escena y está sonando, no la reinicia mientras el jugador espera
   if (activeAudioKey === key && !nextTrack.paused) {
-    cancelFade(nextTrack);
     nextTrack.muted = !soundEnabled;
     nextTrack.volume = 1.0;
     return;
   }
 
-  const prevKey = activeAudioKey;
-  const prevTrack = prevKey ? audioBank[prevKey] : null;
   activeAudioKey = key;
-
-  // Cancela fades y detiene pistas que no sean la saliente ni la entrante
-  Object.entries(audioBank).forEach(([k, track]) => {
-    cancelFade(track);
-    if (k !== key && k !== prevKey && !track.paused) {
-      track.pause();
-      track.currentTime = 0;
-      track.volume = 1.0;
-    }
-  });
-
-  // Aplica fade out solo a la pista anterior
-  if (prevTrack && prevTrack !== nextTrack) {
-    fadeOutTrack(prevTrack, 280);
-  }
-
-  // Arranca la nueva pista limpia
-  cancelFade(nextTrack);
   nextTrack.currentTime = 0;
   nextTrack.volume = 1.0;
   nextTrack.muted = !soundEnabled;
 
   if (soundEnabled) {
-    nextTrack.play().catch(() => {});
+    const playPromise = nextTrack.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {});
+    }
   }
 }
 
@@ -639,10 +589,12 @@ if (audioBtn) {
 
     const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
     if (soundEnabled && currentTrack) {
-      cancelFade(currentTrack);
       currentTrack.volume = 1.0;
       if (currentTrack.paused) {
-        currentTrack.play().catch(() => {});
+        const playPromise = currentTrack.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {});
+        }
       }
     }
   };
@@ -654,9 +606,11 @@ document.addEventListener(
   () => {
     const currentTrack = activeAudioKey ? audioBank[activeAudioKey] : null;
     if (soundEnabled && currentTrack && currentTrack.paused) {
-      cancelFade(currentTrack);
       currentTrack.volume = 1.0;
-      currentTrack.play().catch(() => {});
+      const playPromise = currentTrack.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
     }
   },
   { once: true }
