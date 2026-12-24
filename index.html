@@ -259,8 +259,22 @@
       margin-top: 8px;
       min-height: 18px;
     }
-
     .hidden { display: none; }
+.audio-btn {
+  background: rgba(217, 178, 95, 0.16);
+  border: 1px solid rgba(217, 178, 95, 0.45);
+  color: #fff6e0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.audio-btn.muted {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #c8c2b8;
+}
   </style>
 </head>
 <body>
@@ -271,9 +285,12 @@
   <div class="wrapper">
     <div id="card" class="card">
       <div class="status-bar">
-        <span id="scene-label">Prólogo</span>
-        <span id="step-label">24 de diciembre • 23:57</span>
-      </div>
+  <span id="scene-label">Prólogo</span>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <span id="step-label">24 de diciembre • 23:57</span>
+    <button id="audio-btn" type="button" class="audio-btn">🔊 On</button>
+  </div>
+</div>
       <div id="badge" class="badge">✦ Cuento de Terror Navideño ✦</div>
       <h1 id="title">La Noche de Krampus</h1>
       <div id="ending-media" class="ending-img-wrap hidden"></div>
@@ -309,9 +326,9 @@
       calle: "imagenes/fondo_calle.jpg",
       sotano: "imagenes/fondo_sotano.jpg",
       bosque: "imagenes/fondo_bosque.jpg",
-      final_bueno: "",
-      final_malo: "",
-      final_secreto: ""
+      final_bueno: "imagenes/fondo_final_bueno.jpg",
+      final_malo: "imagenes/fondo_final_malo.jpg",
+      final_secreto: "imagenes/fondo_final_secreto.jpg"
     };
 
     // Imágenes obligatorias de los 3 finales (súbelas a la carpeta "imagenes/" en GitHub)
@@ -487,13 +504,12 @@
         imgKey: "secreto",
         text: "Krampus no esperaba que alguien lo mirara sin huir ni suplicar. En lugar de abrir su saco, sonrió bajo la luna y arrojó una pequeña campana plateada a tus pies.<br><br><em>«El mundo se está quedando sin magia porque ya nadie mira la oscuridad con respeto.»</em> Desde esa Navidad, tú y tus amigos volvieron a sus vidas normales… excepto cada 24 de diciembre, cuando el viento trae el sonido de las cadenas y salen a recordarles a otros que la fantasía nunca muere."
       }
-    
     };
-// Pegar justo después de `const endings = { ... };`
 const sceneAudio = {
   inicio: "audios/viento.mp3",
   escena1: "audios/golpes.mp3",
   escena2_calle: "audios/cadenas.mp3",
+  escena2_sotano: "audios/sotano.mp3",
   escena3_bosque: "audios/campana.mp3",
   final_bueno: "audios/amanecer.mp3",
   final_malo: "audios/terror.mp3",
@@ -501,22 +517,47 @@ const sceneAudio = {
 };
 
 let currentAudio = null;
+let currentAudioKey = null;
 let soundEnabled = true;
 
 function playSceneAudio(key) {
+  currentAudioKey = key;
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
   }
+
   const src = sceneAudio[key];
-  if (!soundEnabled || !src) return;
+  if (!src) return;
 
   currentAudio = new Audio(src);
   currentAudio.loop = true;
-  currentAudio.volume = 0.45;
-  currentAudio.play().catch(() => {});
+  currentAudio.volume = 1.0; // 100% interno: el volumen real lo regula el celular o la PC
+  currentAudio.muted = !soundEnabled;
+
+  if (soundEnabled) {
+    currentAudio.play().catch(() => {});
+  }
 }
-    function applyBackground(bgKey) {
+
+const audioBtn = document.getElementById("audio-btn");
+if (audioBtn) {
+  audioBtn.onclick = () => {
+    soundEnabled = !soundEnabled;
+    audioBtn.textContent = soundEnabled ? "🔊 On" : "🔇 Mute";
+    audioBtn.classList.toggle("muted", !soundEnabled);
+
+    if (currentAudio) {
+      currentAudio.muted = !soundEnabled;
+      if (soundEnabled && currentAudio.paused) {
+        currentAudio.play().catch(() => {});
+      }
+    } else if (soundEnabled && currentAudioKey) {
+      playSceneAudio(currentAudioKey);
+    }
+  };
+}    
+function applyBackground(bgKey) {
       const bgEl = document.getElementById("scene-bg");
       const fallbackGradient = backgrounds[bgKey] || backgrounds.inicio;
       const imgPath = backgroundImages[bgKey];
