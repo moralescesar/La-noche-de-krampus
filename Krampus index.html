@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta property="og:title" content="La Noche de Krampus — Historia Interactiva">
+  <meta property="og:description" content="Dejaste de creer en la Navidad, pediste un deseo y algo antiguo escuchó. Toma decisiones y descubre tu final.">
+  <meta property="og:type" content="website">
+  <title>La Noche de Krampus — Historia Interactiva</title>
+  <style>
+    :root {
+      --gold: #d9b25f;
+      --crimson: #b83232;
+      --ice: #a8d0e6;
+      --text: #f3f1ed;
+      --muted: #c8c2b8;
+      --panel-bg: rgba(14, 12, 16, 0.80);
+      --panel-border: rgba(217, 178, 95, 0.32);
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--text);
+      background: #0b090d;
+      overflow-x: hidden;
+    }
+
+    /* Fondo dinámico por escena */
+    #scene-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background 0.6s ease, background-image 0.6s ease;
+    }
+
+    #scene-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: radial-gradient(circle at center, rgba(10, 8, 12, 0.35) 0%, rgba(5, 4, 8, 0.82) 100%);
+      pointer-events: none;
+    }
+
+    /* Nieve sutil en CSS */
+    .snow {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,0.6), transparent),
+        radial-gradient(2.5px 2.5px at 80px 120px, rgba(255,255,255,0.45), transparent),
+        radial-gradient(1.5px 1.5px at 160px 60px, rgba(255,255,255,0.5), transparent),
+        radial-gradient(2px 2px at 240px 180px, rgba(255,255,255,0.4), transparent);
+      background-size: 280px 280px;
+      animation: snowfall 16s linear infinite;
+      opacity: 0.65;
+    }
+
+    @keyframes snowfall {
+      from { background-position: 0 0; }
+      to { background-position: 60px 280px; }
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 3;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: calc(18px + env(safe-area-inset-top)) 16px calc(26px + env(safe-area-inset-bottom));
+    }
+
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.7);
+      padding: 26px 22px;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(217, 178, 95, 0.14);
+      border: 1px solid rgba(217, 178, 95, 0.4);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 28px;
+      line-height: 1.2;
+      margin: 0 0 10px;
+      color: #fff6e0;
+    }
+
+    h2 {
+      font-size: 23px;
+      line-height: 1.25;
+      margin: 0 0 10px;
+      color: #fff6e0;
+    }
+
+    .story-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15.5px;
+      line-height: 1.62;
+      color: var(--text);
+      margin: 0 0 18px;
+    }
+
+    .story-text em {
+      color: var(--gold);
+      font-style: italic;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(217, 178, 95, 0.35);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.42;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .choice-btn:active {
+      transform: scale(0.985);
+      background: rgba(217, 178, 95, 0.2);
+      border-color: var(--gold);
+    }
+
+    .btn-main {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #c9a14a, #9e7325);
+      color: #120e08;
+      margin-top: 8px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      margin-top: 10px;
+    }
+
+    .ending-img-wrap {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+      margin: 10px 0 16px;
+      background: #141016;
+    }
+
+    .ending-img-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+
+    .ending-fallback {
+      padding: 28px 18px;
+      text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .ending-tag {
+      display: inline-block;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .tag-good { background: rgba(65, 168, 118, 0.22); color: #8ff0bd; border: 1px solid rgba(111, 224, 168, 0.45); }
+    .tag-bad { background: rgba(184, 50, 50, 0.28); color: #ff9c9c; border: 1px solid rgba(255, 120, 120, 0.45); }
+    .tag-secret { background: rgba(140, 100, 220, 0.28); color: #d8c2ff; border: 1px solid rgba(185, 150, 255, 0.45); }
+
+    .toast {
+      text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      color: var(--gold);
+      margin-top: 8px;
+      min-height: 18px;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="scene-bg"></div>
+  <div id="scene-overlay"></div>
+  <div class="snow"></div>
+
+  <div class="wrapper">
+    <div id="card" class="card">
+      <div class="status-bar">
+        <span id="scene-label">Prólogo</span>
+        <span id="step-label">24 de diciembre • 23:57</span>
+      </div>
+      <div id="badge" class="badge">✦ Cuento de Terror Navideño ✦</div>
+      <h1 id="title">La Noche de Krampus</h1>
+      <div id="ending-media" class="ending-img-wrap hidden"></div>
+      <p id="text" class="story-text"></p>
+      <div id="choices" class="choices"></div>
+      <div id="toast" class="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN DE FONDOS E IMÁGENES
+    // Si subes imágenes a GitHub (ej. en una carpeta "imagenes/"), solo cambia
+    // los nombres de archivo abajo. Si no existen aún, se muestra un degradado
+    // atmosférico elegante como respaldo automático.
+    // =========================================================================
+    const backgrounds = {
+      inicio: "linear-gradient(160deg, #1b1724 0%, #2b1d2e 45%, #0c0b12 100%)",
+      sala: "linear-gradient(160deg, #2d1f16 0%, #1a120f 55%, #0b0807 100%)",
+      calle: "linear-gradient(160deg, #162230 0%, #0e1722 55%, #070b11 100%)",
+      sotano: "linear-gradient(160deg, #221417 0%, #140c0f 55%, #090608 100%)",
+      bosque: "linear-gradient(160deg, #11211c 0%, #0b1615 55%, #050a0b 100%)",
+      final_bueno: "linear-gradient(160deg, #1a332a 0%, #102024 55%, #0a1216 100%)",
+      final_malo: "linear-gradient(160deg, #3b1114 0%, #21090c 55%, #0c0405 100%)",
+      final_secreto: "linear-gradient(160deg, #24193a 0%, #161026 55%, #090711 100%)"
+    };
+
+    // Opcional: si agregas fondos fotográficos en tu carpeta "imagenes/",
+    // pon la ruta aquí (ejemplo: "imagenes/fondo_sala.jpg"). Déjalo vacío "" para usar el degradado.
+    const backgroundImages = {
+      inicio: "imagenes/fondo_inicio.jpg",
+      sala: "imagenes/fondo_sala.jpg",
+      calle: "imagenes/fondo_calle.jpg",
+      sotano: "imagenes/fondo_sotano.jpg",
+      bosque: "imagenes/fondo_bosque.jpg",
+      final_bueno: "imagenes/fondo_final_bueno.jpg",
+      final_malo: "imagenes/fondo_final_malo.jpg",
+      final_secreto: "imagenes/fondo_final_secreto.jpg"
+    };
+
+    // Imágenes obligatorias de los 3 finales (súbelas a la carpeta "imagenes/" en GitHub)
+    const endingImages = {
+      bueno: {
+        src: "imagenes/final_bueno.jpg",
+        alt: "Los amigos escapando de Krampus hacia el amanecer navideño"
+      },
+      malo: {
+        src: "imagenes/final_malo.jpg",
+        alt: "Krampus atrapando a los jugadores en la oscuridad de la noche"
+      },
+      secreto: {
+        src: "imagenes/final_secreto.jpg",
+        alt: "Un pacto antiguo entre los jugadores y Krampus bajo la luna"
+      }
+    };
+
+    // Puntos ocultos que moldean el final según tus decisiones
+    let stats = {
+      fe: 0,      // Creer de verdad / esperanza -> acerca al Final Bueno
+      temor: 0,   // Pánico / egoísmo -> acerca al Final Malo
+      pacto: 0    // Curiosidad / desafiar lo oculto -> acerca al Final Secreto
+    };
+
+    const scenes = {
+      inicio: {
+        label: "Prólogo",
+        step: "24 de diciembre • 23:57",
+        badge: "✦ Terror y Fantasía Navideña ✦",
+        title: "La Noche de Krampus",
+        bg: "inicio",
+        text: "Hace años que tú y tus amigos dejaron de creer en la Navidad. Para ustedes ya no era más que luces gastadas, cuentas por pagar y sonrisas forzadas. Esa nochebuena, entre risas amargas y una vela casi apagada, alguien dijo en broma: <em>«Ojalá pasara algo real esta Navidad… aunque sea de miedo.»</em><br><br>El reloj dio las 23:59. Las luces se apagaron. En la nieve, afuera, sonaron unas cadenas pesadas y una campana de hierro.",
+        choices: [
+          { text: "Comenzar la historia", next: "escena1" }
+        ],
+        isStart: true
+      },
+
+      escena1: {
+        label: "Acto I",
+        step: "24 de diciembre • 23:59",
+        badge: "✦ El Primer Golpe ✦",
+        title: "La sala a oscuras",
+        bg: "sala",
+        text: "La puerta principal cruje bajo tres golpes secos. Un viento helado se cuela por debajo trayendo olor a pino quemado y azufre. Sobre la mesa, el papel donde escribieron el deseo empieza a ennegrecerse desde las esquinas.",
+        choices: [
+          {
+            text: "Encender una linterna y abrir la ventana para ver qué hay afuera",
+            next: "escena2_calle",
+            effect: { pacto: 1 }
+          },
+          {
+            text: "Correr a asegurar la puerta y reunir a tus amigos alrededor de la vela",
+            next: "escena2_sotano",
+            effect: { fe: 1 }
+          },
+          {
+            text: "Ignorarlo, reír nervioso y esconderte detrás del sofá",
+            next: "escena2_sotano",
+            effect: { temor: 1 }
+          }
+        ]
+      },
+
+      escena2_calle: {
+        label: "Acto II",
+        step: "25 de diciembre • 00:02",
+        badge: "✦ La Calle Helada ✦",
+        title: "Huellas en la nieve",
+        bg: "calle",
+        text: "Al asomarte, las farolas parpadean. No hay autos ni vecinos. En la nieve fresca hay huellas enormes de pezuñas que suben hasta tu porche. Una silueta alta, con cuernos retorcidos y un saco lleno de cascabeles oxidados, se detiene bajo el poste y levanta lentamente la mirada hacia ti.",
+        choices: [
+          {
+            text: "Gritarle que ustedes pidieron el deseo y bajar a enfrentarlo",
+            next: "escena3_bosque",
+            effect: { pacto: 2 }
+          },
+          {
+            text: "Cerrar la ventana en silencio y pedirle a tus amigos que recuerden algo bueno de la Navidad",
+            next: "escena3_bosque",
+            effect: { fe: 2 }
+          },
+          {
+            text: "Salir corriendo por la puerta trasera sin avisar a nadie",
+            next: "escena3_bosque",
+            effect: { temor: 2 }
+          }
+        ]
+      },
+
+      escena2_sotano: {
+        label: "Acto II",
+        step: "25 de diciembre • 00:04",
+        badge: "✦ El Refugio ✦",
+        title: "Bajo el piso de madera",
+        bg: "sotano",
+        text: "El picaporte se congela y salta por los aires. Bajan al sótano justo cuando unas pisadas pesadas retumban sobre sus cabezas. La voz de Krampus no suena en el aire, sino dentro de sus mentes: <em>«Nadie pide que la Navidad sea real si su corazón está vacío.»</em>",
+        choices: [
+          {
+            text: "Quemar el papel del deseo en la llama de la vela y pedir perdón con sinceridad",
+            next: "escena3_bosque",
+            effect: { fe: 2 }
+          },
+          {
+            text: "Empujar la puerta secreta del sótano hacia el patio nevado para huir todos juntos",
+            next: "escena3_bosque",
+            effect: { fe: 1, temor: 1 }
+          },
+          {
+            text: "Ofrecer responderle un acertijo antiguo si los deja en paz",
+            next: "escena3_bosque",
+            effect: { pacto: 2 }
+          }
+        ]
+      },
+
+      escena3_bosque: {
+        label: "Acto III",
+        step: "25 de diciembre • 00:15",
+        badge: "✦ El Encuentro Final ✦",
+        title: "El claro de los pinos negros",
+        bg: "bosque",
+        text: "De algún modo, la noche los arrastra fuera de la casa hasta un bosque que no debería existir en su ciudad. Los árboles están cubiertos de escarcha y cadenas rotas. Frente a ustedes, Krampus abre su saco. Su respiración forma nubes de humo blanco. Solo queda una decisión antes de que el reloj marque la 1:00.",
+        choices: [
+          {
+            text: "Tomar la mano de tus amigos, encender la última vela y decir en voz alta un deseo verdadero por los demás",
+            next: "calcular_final",
+            effect: { fe: 2 }
+          },
+          {
+            text: "Dar media vuelta y correr sin mirar atrás hacia la oscuridad",
+            next: "calcular_final",
+            effect: { temor: 2 }
+          },
+          {
+            text: "Mirar a Krampus a los ojos y aceptar su desafío: «Enséñanos qué es lo que olvidamos.»",
+            next: "calcular_final",
+            effect: { pacto: 2 }
+          }
+        ]
+      }
+    };
+
+    const endings = {
+      bueno: {
+        label: "Final I — Luz en la Escarcha",
+        step: "25 de diciembre • 06:12",
+        badge: "✨ Final Bueno: Escaparon",
+        tagClass: "tag-good",
+        title: "El amanecer rompió las cadenas",
+        bg: "final_bueno",
+        imgKey: "bueno",
+        text: "La llama de la vela no se apagó. Cuando se tomaron de la mano y recordaron lo que realmente importaba —no los regalos, sino seguir juntos—, las cadenas de Krampus se cubrieron de hielo blanco y cedieron. La criatura retrocedió entre la neblina con una última reverencia silenciosa.<br><br>Segundos después, estaban de vuelta en la sala tibia. Afuera empezaba a amanecer, y en la nieve solo quedaba un pequeño cascabel brillante."
+      },
+      malo: {
+        label: "Final II — El Saco de Hierro",
+        step: "25 de diciembre • 00:59",
+        badge: "🩸 Final Malo: Atrapados",
+        tagClass: "tag-bad",
+        title: "Nadie escuchó sus nombres",
+        bg: "final_malo",
+        imgKey: "malo",
+        text: "El miedo los dividió antes de que Krampus diera el último paso. Corrieron en direcciones distintas, perdiendo la luz y la calma. Uno a uno, el sonido de las cadenas los alcanzó en medio de la nieve.<br><br>A la mañana siguiente, la casa amaneció intacta, con la mesa servida y la vela derretida… pero sin rastro de ustedes. Solo un mensaje escrito en la escarcha de la ventana: <em>«Volverán cuando aprendan a creer.»</em>"
+      },
+      secreto: {
+        label: "Final III — El Pacto de Invierno",
+        step: "25 de diciembre • 01:00",
+        badge: "🔮 Final Alternativo: El Pacto",
+        tagClass: "tag-secret",
+        title: "Los nuevos guardianes de la noche",
+        bg: "final_secreto",
+        imgKey: "secreto",
+        text: "Krampus no esperaba que alguien lo mirara sin huir ni suplicar. En lugar de abrir su saco, sonrió bajo la luna y arrojó una pequeña campana plateada a tus pies.<br><br><em>«El mundo se está quedando sin magia porque ya nadie mira la oscuridad con respeto.»</em> Desde esa Navidad, tú y tus amigos volvieron a sus vidas normales… excepto cada 24 de diciembre, cuando el viento trae el sonido de las cadenas y salen a recordarles a otros que la fantasía nunca muere."
+      }
+    };
+
+    function applyBackground(bgKey) {
+      const bgEl = document.getElementById("scene-bg");
+      const fallbackGradient = backgrounds[bgKey] || backgrounds.inicio;
+      const imgPath = backgroundImages[bgKey];
+
+      if (imgPath) {
+        const testImg = new Image();
+        testImg.onload = () => {
+          bgEl.style.backgroundImage = `url('${imgPath}')`;
+        };
+        testImg.onerror = () => {
+          bgEl.style.backgroundImage = fallbackGradient;
+        };
+        testImg.src = imgPath;
+      } else {
+        bgEl.style.backgroundImage = fallbackGradient;
+      }
+    }
+
+    function renderScene(key) {
+      const scene = scenes[key];
+      if (!scene) return;
+
+      applyBackground(scene.bg);
+      document.getElementById("scene-label").textContent = scene.label;
+      document.getElementById("step-label").textContent = scene.step;
+
+      const badgeEl = document.getElementById("badge");
+      badgeEl.className = "badge";
+      badgeEl.textContent = scene.badge;
+
+      document.getElementById("title").textContent = scene.title;
+      document.getElementById("text").innerHTML = scene.text;
+      document.getElementById("toast").textContent = "";
+
+      const mediaEl = document.getElementById("ending-media");
+      mediaEl.classList.add("hidden");
+      mediaEl.innerHTML = "";
+
+      const choicesEl = document.getElementById("choices");
+      choicesEl.innerHTML = "";
+
+      scene.choices.forEach(choice => {
+        const btn = document.createElement("button");
+        btn.className = scene.isStart ? "btn-main" : "choice-btn";
+        btn.textContent = choice.text;
+        btn.onclick = () => {
+          if (choice.effect) {
+            for (const k in choice.effect) {
+              stats[k] = (stats[k] || 0) + choice.effect[k];
+            }
+          }
+          if (choice.next === "calcular_final") {
+            showEnding();
+          } else {
+            renderScene(choice.next);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        };
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    function showEnding() {
+      let endingKey = "bueno";
+      if (stats.pacto >= stats.fe && stats.pacto >= stats.temor) {
+        endingKey = "secreto";
+      } else if (stats.temor > stats.fe) {
+        endingKey = "malo";
+      } else {
+        endingKey = "bueno";
+      }
+
+      const end = endings[endingKey];
+      applyBackground(end.bg);
+      document.getElementById("scene-label").textContent = end.label;
+      document.getElementById("step-label").textContent = end.step;
+
+      const badgeEl = document.getElementById("badge");
+      badgeEl.className = "ending-tag " + end.tagClass;
+      badgeEl.textContent = end.badge;
+
+      document.getElementById("title").textContent = end.title;
+      document.getElementById("text").innerHTML = end.text;
+
+      const imgInfo = endingImages[end.imgKey];
+      const mediaEl = document.getElementById("ending-media");
+      mediaEl.classList.remove("hidden");
+      mediaEl.innerHTML = `<img src="${imgInfo.src}" alt="${imgInfo.alt}" onerror="this.parentElement.innerHTML='<div class=\'ending-fallback\'>Agrega tu imagen en <strong>${imgInfo.src}</strong> dentro de tu repositorio de GitHub para verla aquí.</div>'">`;
+
+      const choicesEl = document.getElementById("choices");
+      choicesEl.innerHTML = "";
+
+      const shareBtn = document.createElement("button");
+      shareBtn.className = "btn-main";
+      shareBtn.textContent = "Compartir mi final";
+      shareBtn.onclick = () => shareEnding(end);
+      choicesEl.appendChild(shareBtn);
+
+      const restartBtn = document.createElement("button");
+      restartBtn.className = "btn-secondary";
+      restartBtn.textContent = "Volver a jugar (probar otro final)";
+      restartBtn.onclick = restartGame;
+      choicesEl.appendChild(restartBtn);
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function restartGame() {
+      stats = { fe: 0, temor: 0, pacto: 0 };
+      renderScene("inicio");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function shareEnding(end) {
+      const text = `❄️ En *La Noche de Krampus* saqué:
+${end.badge} — *${end.title}*
+
+Descubre tu propio final aquí: ${window.location.href}`;
+      const toast = document.getElementById("toast");
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "La Noche de Krampus", text });
+          toast.textContent = "¡Listo para compartir!";
+          return;
+        } catch (e) {}
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.textContent = "Resultado copiado. Pégalo en WhatsApp.";
+      } catch (e) {
+        toast.textContent = "No se pudo copiar automáticamente.";
+      }
+    }
+
+    // Iniciar en el prólogo
+    renderScene("inicio");
+  </script>
+</body>
+</html>
